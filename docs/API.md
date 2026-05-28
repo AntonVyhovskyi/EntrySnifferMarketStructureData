@@ -492,6 +492,113 @@ Typical size: ~14 KB JSON → ~4–5K LLM tokens.
 
 ---
 
+## 9. Market background (global context)
+
+### `GET /market-background`
+
+Returns the latest market-background snapshot from **cache only** (no external API call).
+
+If cache is filled:
+
+```json
+{
+  "status": "ok",
+  "source": "cache",
+  "generatedAt": 1770000000000,
+  "cacheAgeMs": 45000,
+  "primaryTimeframe": "1h",
+  "dataQuality": {
+    "crypto": "ok",
+    "macro": "mock",
+    "warnings": []
+  },
+  "summary": {
+    "globalBias": "crypto_risk_off",
+    "cryptoBias": "bearish",
+    "macroBias": "unknown",
+    "riskLevel": "high",
+    "confidence": 61,
+    "confidenceBreakdown": {
+      "cryptoConfidence": 84,
+      "macroConfidence": 20,
+      "structureConfidence": 73,
+      "dataQualityPenalty": 18
+    },
+    "explanation": [
+      "Macro confirmation unavailable or mocked — global bias reflects crypto regime only."
+    ]
+  },
+  "assets": {
+    "BTCUSDT": {
+      "quote": {
+        "symbol": "BTCUSDT",
+        "price": 75900,
+        "dataSource": "binance_futures",
+        "isStale": false
+      },
+      "dataReliability": {
+        "provider": "binance_futures",
+        "isRealData": true,
+        "isStale": false,
+        "candleCount": 500,
+        "lastCandleTs": 1770000000000,
+        "warnings": []
+      }
+    }
+  },
+  "providerStatuses": {
+    "binance": "ok",
+    "macro": "mock"
+  }
+}
+```
+
+If cache is empty:
+
+```json
+{
+  "status": "empty_cache",
+  "message": "Market background cache is empty. Call POST /market-background/refresh first."
+}
+```
+
+### `POST /market-background/refresh`
+
+Force-fetches fresh data via REST/API providers, recomputes analysis, updates cache, and returns fresh flat payload.
+
+**Query params**
+
+| Param | Type | Default | Notes |
+|---|---|---|---|
+| `symbols` | csv | all supported | Example: `BTCUSDT,ETHUSDT,SP500` |
+| `tf` | string | `1h` | `5m`, `15m`, `1h`, `4h`, `1d` |
+| `full` | bool | `false` | Attach per-timeframe analysis blocks |
+
+On full failure:
+- `status: "error"`
+- `summary: null`
+- `message` with reason
+
+### `GET /market-background/health`
+
+```json
+{
+  "status": "ok",
+  "cache": {
+    "hasData": false,
+    "generatedAt": null,
+    "cacheAgeMs": null
+  },
+  "providers": {
+    "binance": "ok",
+    "macro": "mock"
+  },
+  "supportedSymbols": ["BTCUSDT", "ETHUSDT", "XAUUSD", "WTI", "EURUSD", "SP500"]
+}
+```
+
+---
+
 ## Curl examples
 
 ### Windows (PowerShell)
@@ -513,6 +620,9 @@ curl.exe "http://localhost:8081/levels/BTCUSDT?maxDistancePct=15&minStrength=0.5
 curl.exe "http://localhost:8081/nearest/BTCUSDT"
 curl.exe "http://localhost:8081/snapshot/BTCUSDT"
 curl.exe "http://localhost:8081/context/BTCUSDT"
+curl.exe "http://localhost:8081/market-background"
+curl.exe -X POST "http://localhost:8081/market-background/refresh?tf=1h"
+curl.exe "http://localhost:8081/market-background/health"
 
 curl.exe -X POST http://localhost:8081/symbols/BTCUSDT/reload
 curl.exe -X DELETE http://localhost:8081/symbols/BTCUSDT
@@ -529,6 +639,9 @@ curl -X POST http://localhost:8081/symbols \
 
 curl "http://localhost:8081/levels/BTCUSDT?maxDistancePct=15"
 curl "http://localhost:8081/context/BTCUSDT?recentTf=15m&recentCount=20"
+curl "http://localhost:8081/market-background"
+curl -X POST "http://localhost:8081/market-background/refresh?tf=1h"
+curl "http://localhost:8081/market-background/health"
 ```
 
 ---
@@ -552,6 +665,9 @@ curl "http://localhost:8081/context/BTCUSDT?recentTf=15m&recentCount=20"
 | GET | `/context/:symbol` | Full aggregate | Feed AI agent (raw) |
 | GET | `/marketStructure/:symbol` | Structure + diagnostics for one TF | Debug / inspect BOS / CHOCH |
 | GET | `/agentContext/:symbol` | One-call AI context with summary | Primary endpoint for AI agent |
+| GET | `/market-background` | Cached global background | Cache-only risk context |
+| POST | `/market-background/refresh` | Refresh global background | Pull providers + recompute + update cache |
+| GET | `/market-background/health` | Background cache/provider health | Readiness and provider mode |
 
 ---
 

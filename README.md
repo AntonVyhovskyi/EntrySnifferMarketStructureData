@@ -1,6 +1,6 @@
-# Market Data + S/R Zones Microservice
+# Market Data + S/R + Market Structure Microservice
 
-Standalone TypeScript service for Binance Futures OHLCV ingestion and support/resistance zone detection. JSON-only API for downstream AI trading agents — no LLM, signals, orders, database, or frontend.
+Standalone TypeScript service for Binance Futures OHLCV ingestion, support/resistance detection, market structure analysis, and global market background context. JSON-only API for downstream AI trading agents — no LLM, trade signals, order execution, database, or frontend.
 
 ## Features
 
@@ -11,6 +11,13 @@ Standalone TypeScript service for Binance Futures OHLCV ingestion and support/re
 - Multi-timeframe S/R zones (swing → cluster → score → filter)
 - Market snapshot (EMA / RSI / ATR / structure / day range)
 - Full S/R map (`/levels`) and aggregated agent context (`/context`)
+- Production market structure endpoint (`/marketStructure/:symbol`)
+- One-call AI payload with entry planning context (`/agentContext/:symbol`)
+- Global market background module (`/market-background`) with:
+  - cache-only read (`GET /market-background`)
+  - explicit refresh (`POST /market-background/refresh`)
+  - health/status (`GET /market-background/health`)
+  - confidence caps and reliability flags for mock/partial macro data
 
 ## Quick start
 
@@ -30,6 +37,8 @@ curl.exe -X POST http://localhost:8081/symbols ^
 
 curl.exe "http://localhost:8081/levels/BTCUSDT?maxDistancePct=15"
 curl.exe "http://localhost:8081/context/BTCUSDT"
+curl.exe "http://localhost:8081/market-background"
+curl.exe -X POST "http://localhost:8081/market-background/refresh?tf=1h"
 ```
 
 ## Documentation
@@ -51,8 +60,59 @@ Full REST reference: [`docs/API.md`](docs/API.md)
 | GET | `/nearest/:symbol` | 3 + 3 closest zones |
 | GET | `/levels/:symbol` | Full S/R map (configurable range) |
 | GET | `/context/:symbol` | Aggregated context for AI agent |
+| GET | `/marketStructure/:symbol` | BOS/CHOCH/range structure (+ diagnostics by tf) |
+| GET | `/agentContext/:symbol` | One-call AI context (summary + entryContext) |
+| GET | `/market-background` | Global market context from cache only |
+| POST | `/market-background/refresh` | Refresh global context via REST providers |
+| GET | `/market-background/health` | Background cache/provider health |
 
 Error format: `{ "error": true, "message": "...", "details": {} }`
+
+### Market background response shape (flattened)
+
+`GET /market-background` and `POST /market-background/refresh` use the same flat shape:
+
+```json
+{
+  "status": "ok",
+  "source": "cache",
+  "generatedAt": 1770000000000,
+  "cacheAgeMs": 45000,
+  "primaryTimeframe": "1h",
+  "dataQuality": {},
+  "summary": {
+    "confidence": 61,
+    "confidenceBreakdown": {
+      "cryptoConfidence": 84,
+      "macroConfidence": 20,
+      "structureConfidence": 73,
+      "dataQualityPenalty": 18
+    }
+  },
+  "assets": {
+    "BTCUSDT": {
+      "quote": {},
+      "dataReliability": {
+        "provider": "binance_futures",
+        "isRealData": true,
+        "isStale": false,
+        "candleCount": 500,
+        "lastCandleTs": 1770000000000,
+        "warnings": []
+      }
+    }
+  }
+}
+```
+
+If cache is empty:
+
+```json
+{
+  "status": "empty_cache",
+  "message": "Market background cache is empty. Call POST /market-background/refresh first."
+}
+```
 
 ## Config (`src/config/marketConfig.ts`)
 

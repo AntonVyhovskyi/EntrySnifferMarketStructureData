@@ -10,6 +10,7 @@ Standalone TypeScript microservice that:
 2. Keeps the cache live via **Binance Futures kline WebSockets**.
 3. Computes **support / resistance zones**, market snapshot, **production-grade market structure** (BOS / CHOCH / range / quality / risk), and an aggregated context object for an AI trading agent.
 4. Exposes everything over a small **HTTP REST API**.
+5. Provides a dedicated `/market-background` module for global risk context (BTC/ETH + macro proxies) with cache-only read and explicit refresh endpoint.
 
 It is a building block, **not a trading bot**. No AI/LLM, no order execution, no database, no WebSocket out to clients, no frontend.
 
@@ -71,6 +72,10 @@ Lookahead-bias audit: documented in [`docs/MARKET_STRUCTURE_AUDIT.md`](MARKET_ST
 - `nearest` — 3 closest support + 3 closest resistance.
 - `levels` — all zones split by side, sorted by price, with `distanceAtr`, summary (nearest + strongest per side).
 - `context` — snapshot (with market structure) + levels + nearest + last N candles, ~14 KB JSON, designed to drop into an LLM prompt.
+- `market-background` — global market regime context with:
+  - per-asset quote/structure/indicators/interpretation
+  - `dataReliability` (provider, real-vs-mock, stale, candleCount, lastCandleTs, warnings)
+  - summary-level `confidenceBreakdown` and capped macro confidence rules.
 
 ## API surface
 
@@ -88,6 +93,9 @@ Lookahead-bias audit: documented in [`docs/MARKET_STRUCTURE_AUDIT.md`](MARKET_ST
 | GET | `/levels/:s` | Full S/R map (`?maxDistancePct=&minStrength=&timeframes=`) |
 | GET | `/context/:s` | Aggregated context for AI agent |
 | GET | `/marketStructure/:s` | Standalone structure + diagnostics (`?tf=1h`) |
+| GET | `/market-background` | Cache-only global context snapshot |
+| POST | `/market-background/refresh` | Force refresh global context via REST providers |
+| GET | `/market-background/health` | Background cache/provider health |
 
 All responses JSON. Errors: `{ error: true, message, details }`. When `MARKET_STRUCTURE_ENABLED=false`: `/marketStructure/:s` returns 503 and snapshot/context emit `marketStructure: null`.
 
@@ -139,6 +147,19 @@ src/
       marketStructureBuilder.ts       # orchestrator + score + confidence + flags
       marketStructureCache.ts         # 5 s TTL keyed by symbol+tf+lastClosedTs
       marketStructureBuilder.spec.ts  # 23 unit tests (node:test)
+    marketBackground/
+      types.ts                        # payload, confidence breakdown, reliability
+      marketBackgroundCache.ts        # in-memory last snapshot
+      marketBackgroundService.ts      # refresh/cache logic + provider orchestration
+      analysis/
+        indicators.ts                 # EMA/RSI/ATR/ADX/VWAP
+        marketStructure.ts            # light structure for macro/crypto assets
+        backgroundScoring.ts          # global bias + confidence caps
+      providers/
+        BinanceMarketProvider.ts      # crypto via Binance REST only
+        ExternalMacroProvider.ts      # stooq/external adapter + fallback path
+        MockMacroProvider.ts          # deterministic fallback series
+      marketBackgroundScoring.spec.ts # confidence cap + failure-mode tests
   routes/                             # one router per resource
   controllers/                        # one controller per resource
   utils/{atr,indicators,normalize,validation,logger}.ts
