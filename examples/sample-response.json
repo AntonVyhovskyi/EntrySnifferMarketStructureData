@@ -1,0 +1,38 @@
+{
+  "symbol": "SOLUSD",
+  "currentPrice": 87.1344,
+  "zones": [
+    {
+      "id": "support_1h_8576_8607",
+      "type": "support",
+      "timeframe": "1h",
+      "min": 85.7581,
+      "max": 86.065,
+      "mid": 85.91155,
+      "touches": 4,
+      "lastTouchTs": 1779154800000,
+      "strength": 0.8705,
+      "distancePct": 1.4034,
+      "volumeScore": 0.4983,
+      "freshnessScore": 0.7288,
+      "touchScore": 0.5,
+      "reason": "4 touches, recent reaction, above-average volume at touches, 1h timeframe, very close to current price"
+    },
+    {
+      "id": "resistance_1h_8676_8677",
+      "type": "resistance",
+      "timeframe": "1h",
+      "min": 86.7626,
+      "max": 86.768,
+      "mid": 86.7653,
+      "touches": 2,
+      "lastTouchTs": 1779169200000,
+      "strength": 0.7468,
+      "distancePct": 0.4236,
+      "volumeScore": 0.4328,
+      "freshnessScore": 0.7966,
+      "touchScore": 0.1667,
+      "reason": "2 touches, recent reaction, above-average volume at touches, 1h timeframe, very close to current price"
+    }
+  ]
+}
